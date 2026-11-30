@@ -86,6 +86,7 @@ class RunData:
     person_weight_col: Optional[str] = None
     trip_weight_col: Optional[str] = None
     day_weight_col: Optional[str] = "day_weight"
+    tour_weight_col: Optional[str] = None
     day: pl.DataFrame = field(default_factory=pl.DataFrame)
     vehicles: pl.DataFrame = field(default_factory=pl.DataFrame)
     trip_hypothetical_skims: pl.DataFrame = field(default_factory=pl.DataFrame)
@@ -163,6 +164,7 @@ def map_run_data_tables(
         person_weight_col=None if clear_weight_columns else run.person_weight_col,
         trip_weight_col=None if clear_weight_columns else run.trip_weight_col,
         day_weight_col=None if clear_weight_columns else run.day_weight_col,
+        tour_weight_col=None if clear_weight_columns else run.tour_weight_col,
         table_availability_metadata=TableAvailabilityMetadata(
             states=dict(run.table_availability_metadata.states),
             diagnostics=dict(run.table_availability_metadata.diagnostics),

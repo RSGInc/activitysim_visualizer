@@ -192,7 +192,16 @@ def _compute_tour_weights(
     hh: pl.DataFrame,
     *,
     trip_weight_col: str | None,
+    tour_weight_col: str | None = None,
 ) -> pl.DataFrame:
+    if tour_weight_col and tour_weight_col in tours.columns:
+        LOGGER.info(
+            "[compute_weights] Using tour weight column: %s", tour_weight_col
+        )
+        return tours.with_columns(
+            pl.col(tour_weight_col).cast(pl.Float64).alias("finalweight")
+        )
+
     if (
         trip_weight_col
         and trip_weight_col in trips.columns
@@ -268,6 +277,7 @@ def compute_weights(
     person_weight_col: Optional[str] = None,
     trip_weight_col: Optional[str] = None,
     day_weight_col: Optional[str] = "day_weight",
+    tour_weight_col: Optional[str] = None,
 ) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame, pl.DataFrame, pl.DataFrame, pl.DataFrame]:
     """Compute and attach ``finalweight`` to prepared tables."""
     explicit_weight_supplied = any([hh_weight_col, person_weight_col, trip_weight_col])
@@ -300,6 +310,7 @@ def compute_weights(
         per,
         hh,
         trip_weight_col=trip_weight_col,
+        tour_weight_col=tour_weight_col,
     )
     vehicles = _compute_vehicle_weights(vehicles, hh)
     return hh, per, day, tours, trips, vehicles
@@ -318,6 +329,7 @@ def _apply_weights(state: _PrepareState, config: Config) -> _PrepareState:
         person_weight_col=state.person_weight_col,
         trip_weight_col=state.trip_weight_col,
         day_weight_col=state.day_weight_col,
+        tour_weight_col=state.tour_weight_col,
     )
     LOGGER.info("[prepare_data] Weights ready for '%s'", state.label)
     return state

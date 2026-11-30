@@ -221,6 +221,9 @@ def summary_cache_load_expectations(
         day_weight_col=None
         if (uses_custom_prepared_tables or uses_summary_table_map_only)
         else entry.get("day_weight_col", "day_weight"),
+        tour_weight_col=None
+        if (uses_custom_prepared_tables or uses_summary_table_map_only)
+        else entry.get("tour_weight_col") or None,
     )
     expected_run_fingerprint = summary_run_fingerprint(
         base_run_fingerprint,
@@ -446,6 +449,9 @@ def run_cache_metadata(
         day_weight_col=None
         if (uses_custom_prepared_tables or uses_summary_table_map_only)
         else entry.get("day_weight_col", "day_weight"),
+        tour_weight_col=None
+        if (uses_custom_prepared_tables or uses_summary_table_map_only)
+        else entry.get("tour_weight_col") or None,
     )
     prepared_manifest_identity = None
     if not uses_summary_table_map_only:

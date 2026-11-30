@@ -129,13 +129,15 @@ def _enrich_households(
     ao_col = _resolve_source_column(
         state.hh,
         config.col_auto_ownership,
-        fallbacks=("auto_ownership", "HHVEH", "HH_VEH", "cars"),
+        fallbacks=("auto_ownership", "HHVEH", "HH_VEH", "cars", "num_vehicles"),
     )
     if ao_col is not None:
         state.hh = state.hh.with_columns(pl.col(ao_col).clip(0, 4).alias("HHVEH"))
 
     sz_col = _resolve_source_column(
-        state.hh, config.col_hhsize, fallbacks=("hhsize", "NUM_PERS", "persons")
+        state.hh,
+        config.col_hhsize,
+        fallbacks=("hhsize", "NUM_PERS", "persons", "num_people"),
     )
     if sz_col is not None:
         state.hh = state.hh.with_columns(pl.col(sz_col).clip(1, 5).alias("HHSIZE"))

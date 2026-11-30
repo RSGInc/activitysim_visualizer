@@ -244,6 +244,7 @@ def _build_prepared_run(
         person_weight_col=entry.get("person_weight_col") or None,
         trip_weight_col=entry.get("trip_weight_col") or None,
         day_weight_col=entry.get("day_weight_col", "day_weight"),
+        tour_weight_col=entry.get("tour_weight_col") or None,
     )
     prepared_run = prepare_data(prepared_run, run_config)
     if run_skimjoin:

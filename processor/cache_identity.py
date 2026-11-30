@@ -42,6 +42,7 @@ def build_run_fingerprint(
     person_weight_col: str | None,
     trip_weight_col: str | None,
     day_weight_col: str | None = "day_weight",
+    tour_weight_col: str | None = None,
 ) -> dict[str, object]:
     """Return the run inputs that determine whether cache data is reusable."""
     return {
@@ -60,6 +61,7 @@ def build_run_fingerprint(
         "person_weight_col": person_weight_col,
         "trip_weight_col": trip_weight_col,
         "day_weight_col": day_weight_col,
+        "tour_weight_col": tour_weight_col,
     }
 
 
