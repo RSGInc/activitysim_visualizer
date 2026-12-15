@@ -1524,7 +1524,10 @@ def test_processor_prepare_data_uses_joint_participant_count_with_tour_fallback(
     mode = tour_profiles.tour_mode(prepared, config).filter(
         pl.col("tour_purpose") != "all_tour_purposes"
     )
-    assert mode["tour_count_all_households"].to_list() == [6.0]
+    # Each joint tour counts singularly (its own weight once), never expanded
+    # by NUMBER_HH/party size, so the three tours sum to 3.0 regardless of
+    # their differing NUMBER_HH values.
+    assert mode["tour_count_all_households"].to_list() == [3.0]
 
 
 def test_processor_prepare_data_uses_zone_id_as_maz_fallback_for_trip_skim_distance(

@@ -100,7 +100,10 @@ def _run() -> RunData:
     )
 
 
-def test_daily_rates_expand_only_valid_joint_parties_and_exclude_atwork() -> None:
+def test_daily_rates_count_joint_tours_and_trips_singularly() -> None:
+    """Joint tours/trips must count once, using their own weight -- never
+    expanded by NUMBER_HH/num_participants and never duplicated per
+    participant."""
     run = _run()
 
     tour_rates = tour_rate_per_person(run, _config()).filter(
@@ -116,7 +119,7 @@ def test_daily_rates_expand_only_valid_joint_parties_and_exclude_atwork() -> Non
             {
                 "escort": 7.0 / 5.0,
                 "other": 13.0 / 5.0,
-                "shopping": 17.0 / 5.0,
+                "shopping": (3.0 + 5.0) / 5.0,
                 "social": 11.0 / 5.0,
                 "work": 2.0 / 5.0,
             }
@@ -127,7 +130,7 @@ def test_daily_rates_expand_only_valid_joint_parties_and_exclude_atwork() -> Non
             {
                 "escort": 5.0 / 5.0,
                 "other": 11.0 / 5.0,
-                "shopping": 25.0 / 5.0,
+                "shopping": (3.0 + 13.0) / 5.0,
                 "social": 7.0 / 5.0,
                 "work": 2.0 / 5.0,
             }
@@ -135,7 +138,9 @@ def test_daily_rates_expand_only_valid_joint_parties_and_exclude_atwork() -> Non
     )
 
 
-def test_daily_rates_use_each_joint_participants_weight() -> None:
+def test_daily_rates_ignore_joint_participant_rows() -> None:
+    """A joint tour/trip's own weight is used once, regardless of how many
+    rows appear in ``joint_participants`` for that tour."""
     run = _run()
     run.per = pl.DataFrame(
         {
@@ -180,10 +185,8 @@ def test_daily_rates_use_each_joint_participants_weight() -> None:
     assert dict(zip(shopping_tours["person_type"], shopping_tours["tour_rate"])) == (
         pytest.approx(
             {
-                "worker": 1.0,
-                "student": 1.0,
-                "child": 1.0,
-                "all_person_types": 1.0,
+                "worker": 4.0 / 2.0,
+                "all_person_types": 4.0 / 6.0,
             }
         )
     )
@@ -191,8 +194,8 @@ def test_daily_rates_use_each_joint_participants_weight() -> None:
     assert dict(zip(escort_tours["person_type"], escort_tours["tour_rate"])) == (
         pytest.approx(
             {
-                "worker": 10.0 / 2.0,
-                "all_person_types": 10.0 / 6.0,
+                "worker": 5.0 / 2.0,
+                "all_person_types": 5.0 / 6.0,
             }
         )
     )
@@ -200,25 +203,23 @@ def test_daily_rates_use_each_joint_participants_weight() -> None:
     assert dict(zip(shopping_trips["person_type"], shopping_trips["trip_rate"])) == (
         pytest.approx(
             {
-                "worker": 1.0,
-                "student": 1.0,
-                "child": 1.0,
-                "all_person_types": 1.0,
+                "worker": 2.0 / 2.0,
+                "all_person_types": 2.0 / 6.0,
             }
         )
     )
     assert unweighted_tour_rates.filter(pl.col("tour_purpose") == "shopping")[
         "tour_rate"
-    ].to_list() == [1.0, 1.0, 1.0, 1.0]
+    ].to_list() == [1.0, 1.0]
     assert unweighted_trip_rates.filter(pl.col("trip_purpose") == "shopping")[
         "trip_rate"
-    ].to_list() == [1.0, 1.0, 1.0, 1.0]
+    ].to_list() == [1.0, 1.0]
     escort_trips = trip_rates.filter(pl.col("trip_purpose") == "escort")
     assert dict(zip(escort_trips["person_type"], escort_trips["trip_rate"])) == (
         pytest.approx(
             {
-                "worker": 6.0 / 2.0,
-                "all_person_types": 6.0 / 6.0,
+                "worker": 3.0 / 2.0,
+                "all_person_types": 3.0 / 6.0,
             }
         )
     )
@@ -272,16 +273,16 @@ def test_daily_rates_do_not_multiply_person_level_joint_rows() -> None:
         assert trip_rate == pytest.approx(1.0)
 
 
-def test_population_totals_count_joint_travel_for_each_participant() -> None:
+def test_population_totals_count_each_joint_tour_and_trip_once() -> None:
     result = population_totals(_run())
 
     assert result.to_dicts() == [
         {
             "person_count": 5.0,
             "household_count": 5.0,
-            "tour_count": 150.0,
-            "trip_count": 50.0,
-            "stop_count": 43.0,
+            "tour_count": 141.0,
+            "trip_count": 41.0,
+            "stop_count": 34.0,
         }
     ]
 
@@ -303,10 +304,10 @@ def test_trip_mode_and_distance_ignore_sentinel_and_nonjoint_party_sizes() -> No
     distances = trip_distance(run, _config()).filter(pl.col("distance_bin") == "1")
 
     assert shopping_sov["trip_count"].to_list() == [13.0]
-    assert shopping_hov["trip_count"].to_list() == [12.0]
+    assert shopping_hov["trip_count"].to_list() == [3.0]
     assert distances.filter(pl.col("tour_purpose") == "shopping")[
         "trip_count"
-    ].to_list() == [25.0]
+    ].to_list() == [16.0]
     assert distances.filter(pl.col("tour_purpose") == "all_tour_purposes")[
         "trip_count"
-    ].to_list() == [50.0]
+    ].to_list() == [41.0]

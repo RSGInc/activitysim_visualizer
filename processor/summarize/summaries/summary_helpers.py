@@ -39,28 +39,17 @@ def joint_participant_weight_expr(
     weight_col: str = "finalweight",
     category_col: str = "tour_category",
 ) -> pl.Expr:
-    """Return person-level weight, expanding valid joint-party records only."""
-    weight = pl.col(weight_col).cast(pl.Float64)
-    if category_col not in df.columns or participant_col not in df.columns:
-        return weight.alias(output_col)
+    """Return each row's own weight unchanged.
 
-    participant_count = pl.col(participant_col).cast(pl.Float64, strict=False)
-    valid_participant_count = (
-        participant_count.is_not_null()
-        & (participant_count > 0)
-        & (participant_count < 995)
-    )
-    joint_record = (
-        pl.col(category_col).cast(pl.Utf8).str.strip_chars().str.to_lowercase()
-        == "joint"
-    )
-    multiplier = pl.when(valid_participant_count).then(participant_count).otherwise(1.0)
-    return (
-        pl.when(joint_record)
-        .then(weight * multiplier)
-        .otherwise(weight)
-        .alias(output_col)
-    )
+    Joint tours/trips are represented by a single row in the prepared
+    tables, and that row's weight already reflects the correct expansion
+    for one occurrence of that tour/trip. Each joint tour or trip must count
+    singularly -- once, with its own weight -- not once per participant, so
+    no participant-count multiplier is applied here. The ``participant_col``
+    and ``category_col`` parameters are retained for call-site compatibility
+    but no longer affect the result.
+    """
+    return pl.col(weight_col).cast(pl.Float64).alias(output_col)
 
 
 def attach_person_travel_weight(
@@ -73,8 +62,15 @@ def attach_person_travel_weight(
     category_col: str = "tour_category",
     tour_id_col: str = "tour_id",
 ) -> pl.DataFrame:
-    """Attach a person-tour or person-trip weight to every activity row."""
-    weighted = activity.with_columns(
+    """Attach a tour/trip weight to every activity row, counted singularly.
+
+    Each tour or trip -- joint or not -- contributes its own ``weight_col``
+    value exactly once. Joint tours/trips are previously NOT expanded by
+    participant count or replaced with the sum of each participant's
+    person-level weight; doing so would count a single joint tour/trip once
+    per participating person instead of once overall.
+    """
+    return activity.with_columns(
         joint_participant_weight_expr(
             activity,
             participant_col=participant_col,
@@ -82,51 +78,6 @@ def attach_person_travel_weight(
             weight_col=weight_col,
             category_col=category_col,
         )
-    )
-    if (
-        category_col not in activity.columns
-        or tour_id_col not in activity.columns
-        or not {tour_id_col, "person_id"}.issubset(rd.joint_participants.columns)
-        or not {"person_id", "finalweight"}.issubset(rd.per.columns)
-        or rd.joint_participants.is_empty()
-        or rd.per.is_empty()
-    ):
-        return weighted
-
-    attributed_col = "_attributed_person_travel_weight"
-    participant_weights = (
-        rd.joint_participants.filter(pl.col(tour_id_col).is_not_null())
-        .select(tour_id_col, "person_id")
-        .join(
-            rd.per.filter(
-                pl.col("person_id").is_not_null()
-                & pl.col("finalweight").is_not_null()
-            ).select(
-                "person_id",
-                pl.col("finalweight").cast(pl.Float64).alias(attributed_col),
-            ),
-            on="person_id",
-            how="inner",
-        )
-        .group_by(tour_id_col)
-        .agg(pl.col(attributed_col).sum())
-    )
-    if participant_weights.is_empty():
-        return weighted
-
-    joint_record = (
-        pl.col(category_col).cast(pl.Utf8).str.strip_chars().str.to_lowercase()
-        == "joint"
-    )
-    return (
-        weighted.join(participant_weights, on=tour_id_col, how="left")
-        .with_columns(
-            pl.when(joint_record & pl.col(attributed_col).is_not_null())
-            .then(pl.col(attributed_col))
-            .otherwise(pl.col(output_col))
-            .alias(output_col)
-        )
-        .drop(attributed_col)
     )
 
 

@@ -4,22 +4,11 @@ from types import SimpleNamespace
 
 import polars as pl
 import pytest
-from polars.testing import assert_frame_equal
 
 from processor.models import RunData
 from processor.summarize.cache_types import strip_weights
 from processor.summarize.summaries.demographics import population_totals
 from processor.summarize.summaries.tour_profiles import tour_mode
-from processor.summarize.summaries.trip import (
-    stop_purpose_by_tour_purpose,
-    trip_mode,
-    trip_purpose,
-)
-from processor.summarize.summaries.trip_distributions import (
-    stop_ood_distance,
-    trip_distance,
-    trip_stop_tod,
-)
 
 
 def _config() -> SimpleNamespace:
@@ -114,53 +103,40 @@ def _person_travel_run(*, participant_rows: bool) -> RunData:
 
 
 @pytest.mark.parametrize(
-    ("unweighted", "expected_tour_count", "expected_trip_count"),
-    [(False, 9.0, 18.0), (True, 3.0, 6.0)],
+    (
+        "participant_rows",
+        "unweighted",
+        "expected_tour_count",
+        "expected_trip_count",
+    ),
+    [
+        # Single-row joint tour (ActivitySim-style): one tour, weighted once.
+        (False, False, 97.0, 178.0),
+        (False, True, 1.0, 2.0),
+        # Three separate per-participant tour rows (raw-survey-style): each
+        # row is its own tour/trip record and must count singularly, so the
+        # total is three times the single-row case -- it must NOT collapse
+        # to match the single-row model, since joint tours/trips are never
+        # deduplicated or expanded across participants.
+        (True, False, 291.0, 534.0),
+        (True, True, 3.0, 6.0),
+    ],
 )
-def test_person_travel_summaries_match_model_and_raw_participant_rows(
+def test_person_travel_summaries_count_joint_rows_singularly(
+    participant_rows: bool,
     unweighted: bool,
     expected_tour_count: float,
     expected_trip_count: float,
 ) -> None:
-    model = _person_travel_run(participant_rows=False)
-    raw = _person_travel_run(participant_rows=True)
+    run = _person_travel_run(participant_rows=participant_rows)
     if unweighted:
-        model = strip_weights(model)
-        raw = strip_weights(raw)
+        run = strip_weights(run)
 
-    builders = (
-        population_totals,
-        tour_mode,
-        trip_purpose,
-        stop_purpose_by_tour_purpose,
-        trip_mode,
-        trip_stop_tod,
-        trip_distance,
-        stop_ood_distance,
-    )
-    for builder in builders:
-        assert_frame_equal(
-            builder(model, _config()),
-            builder(raw, _config()),
-            check_row_order=False,
-        )
-
-    totals = population_totals(model)
+    totals = population_totals(run)
     assert totals["tour_count"][0] == pytest.approx(expected_tour_count)
     assert totals["trip_count"][0] == pytest.approx(expected_trip_count)
-    assert totals["stop_count"][0] == pytest.approx(expected_tour_count)
 
-    mode_count = tour_mode(model, _config()).filter(
+    mode_count = tour_mode(run, _config()).filter(
         pl.col("tour_purpose") == "shopping"
     )["tour_count_all_households"][0]
     assert mode_count == pytest.approx(expected_tour_count)
-
-    trip_tod = trip_stop_tod(model, _config()).filter(
-        (pl.col("tour_purpose") == "shopping") & (pl.col("time_bin") == 6)
-    )
-    assert trip_tod["departure_trip_count"][0] == pytest.approx(
-        expected_tour_count
-    )
-    assert trip_tod["departure_stop_count"][0] == pytest.approx(
-        expected_tour_count
-    )
