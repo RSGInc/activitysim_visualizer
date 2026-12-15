@@ -102,13 +102,36 @@ def _valid_identifier(column: str) -> pl.Expr:
     )
 
 
+def _identifier_text_expr(column: str) -> pl.Expr:
+    """Format an identifier column as text for joint-identity matching.
+
+    Some runs store the same identifier (e.g. ``joint_tour_id``) as Int64 in
+    one table and Float64 in another (2025's tours table carries
+    joint_tour_id as a float because some rows are null, while
+    joint_tour_participants stores it as an int). Casting each straight to
+    Utf8 then produces "24006756003.0" vs. "24006756003" for the identical
+    id, so the two tables' joint identities never match and every
+    participant-to-tour join silently returns zero rows. Round whole-number
+    floats to their integer text form first so both representations agree.
+    """
+    col = pl.col(column)
+    numeric = col.cast(pl.Float64, strict=False)
+    integer_text = numeric.round(0).cast(pl.Int64, strict=False).cast(pl.Utf8)
+    text = col.cast(pl.Utf8, strict=False)
+    return (
+        pl.when(numeric.is_not_null() & numeric.is_finite())
+        .then(integer_text)
+        .otherwise(text)
+    )
+
+
 def _joint_identity_expr(df: pl.DataFrame, *, row_fallback: str | None = None) -> pl.Expr:
     candidates: list[pl.Expr] = []
     for prefix, column in (("joint:", "joint_tour_id"), ("tour:", "tour_id")):
         if column in df.columns:
             candidates.append(
                 pl.when(_valid_identifier(column)).then(
-                    pl.concat_str(pl.lit(prefix), pl.col(column).cast(pl.Utf8))
+                    pl.concat_str(pl.lit(prefix), _identifier_text_expr(column))
                 )
             )
     if row_fallback is not None:
