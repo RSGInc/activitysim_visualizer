@@ -12,6 +12,33 @@ from processor.summarize.summaries.summary_helpers import (
     joint_participant_weight_expr,
 )
 from runtime.config import Config
+from runtime.logging import get_logger
+
+LOGGER = get_logger("processor.summarize")
+
+
+def _log_dropped_joint_participant_rows(
+    candidate: pl.DataFrame, resolved: pl.DataFrame
+) -> None:
+    """Log a diagnostic when joint-participant rows can't be day-keyed.
+
+    Rows that cannot be resolved to a valid (person_id, day_id) pair already
+    present in the day table (e.g. an orphaned tour_id reference, or a joint
+    tour whose day doesn't match any of that person's own recorded travel
+    days) are simply excluded from the joint-tour counts used for per-day
+    nonmandatory-tour-frequency bucketing, rather than forcing the entire run
+    back to the coarser person-level fallback.
+    """
+    dropped = candidate.height - resolved.height
+    if dropped > 0:
+        LOGGER.warning(
+            "nonmandatory_tour_frequency_by_person_type: dropped %d of %d "
+            "joint_tour_participants row(s) with unresolvable (person_id, "
+            "day_id) keys; those rows are excluded from joint-tour counts "
+            "instead of forcing a person-level fallback.",
+            dropped,
+            candidate.height,
+        )
 
 
 def _person_exposure_records(rd: RunData) -> pl.DataFrame:
@@ -387,8 +414,13 @@ def mandatory_tour_freq(rd: RunData, config: Config) -> pl.DataFrame:
 def indiv_nm_summary(rd: RunData, config: Config) -> pl.DataFrame:
     """Return nonmandatory frequency by person-day when day keys are safe.
 
-    Multi-day data falls back to the legacy person-level calculation when any
-    joint-participant row cannot be assigned to a day without guessing.
+    Multi-day data falls back to the legacy person-level calculation only when
+    the individual (non-joint) tours themselves cannot be safely assigned to a
+    day. Joint-participant rows that cannot be resolved to a valid day key
+    (e.g. orphaned tour_id references or a day/person mismatch) are instead
+    dropped individually, with a logged diagnostic, so a handful of bad
+    linkage rows does not force the entire run back to person-level
+    aggregation and inflate multi-day tour-frequency counts.
     """
     per = rd.per
     if "person_type" not in per.columns:
@@ -442,17 +474,14 @@ def indiv_nm_summary(rd: RunData, config: Config) -> pl.DataFrame:
                 pl.lit(None, dtype=pl.Int64).alias("day_id")
             )
         elif "day_id" in participant_rows.columns:
-            participant_days = participant_rows.select("person_id", "day_id")
-            can_use_person_days = (
-                participant_days.filter(pl.col("day_id").is_null()).is_empty()
-                and participant_days.join(
-                    valid_day_keys, on=["person_id", "day_id"], how="anti"
-                ).is_empty()
+            candidate_days = participant_rows.select("person_id", "day_id")
+            participant_days = candidate_days.join(
+                valid_day_keys, on=["person_id", "day_id"], how="semi"
             )
+            _log_dropped_joint_participant_rows(candidate_days, participant_days)
         elif "tour_id" in participant_rows.columns and {"tour_id", "day_id"}.issubset(
             rd.tours.columns
         ):
-            missing_tour_ids = participant_rows.filter(pl.col("tour_id").is_null())
             keyed_participant_rows = participant_rows.filter(
                 pl.col("tour_id").is_not_null()
             )
@@ -467,23 +496,26 @@ def indiv_nm_summary(rd: RunData, config: Config) -> pl.DataFrame:
                     how="semi",
                 )
             )
+            # Drop tour_ids that resolve to more than one distinct day_id
+            # (ambiguous) so they are treated the same as unresolvable rows
+            # below, rather than arbitrarily picking one day.
             ambiguous_tour_ids = (
                 tour_day_rows.group_by("tour_id")
                 .agg(pl.col("day_id").n_unique().alias("_day_count"))
                 .filter(pl.col("_day_count") != 1)
+                .select("tour_id")
             )
-            tour_day_map = tour_day_rows.unique()
-            participant_days = keyed_participant_rows.join(
+            tour_day_map = tour_day_rows.join(
+                ambiguous_tour_ids, on="tour_id", how="anti"
+            ).unique()
+            candidate_days = keyed_participant_rows.join(
                 tour_day_map, on="tour_id", how="left"
             ).select("person_id", "day_id")
-            can_use_person_days = (
-                missing_tour_ids.is_empty()
-                and ambiguous_tour_ids.is_empty()
-                and keyed_participant_rows.height == participant_days.height
-                and participant_days.filter(pl.col("day_id").is_null()).is_empty()
-                and participant_days.join(
-                    valid_day_keys, on=["person_id", "day_id"], how="anti"
-                ).is_empty()
+            participant_days = candidate_days.filter(
+                pl.col("day_id").is_not_null()
+            ).join(valid_day_keys, on=["person_id", "day_id"], how="semi")
+            _log_dropped_joint_participant_rows(
+                participant_rows.select("person_id"), participant_days
             )
         else:
             can_use_person_days = participant_rows.is_empty()
