@@ -331,6 +331,17 @@ def _enrich_tours(
             zone_context=zone_context,
         )
 
+    external_flag_cols = [
+        c
+        for c in ("external_o_taz", "external_o_maz", "external_d_taz", "external_d_maz")
+        if c in state.tours.columns
+    ]
+    if external_flag_cols:
+        is_external_expr = pl.lit(False)
+        for c in external_flag_cols:
+            is_external_expr = is_external_expr | pl.col(c).cast(pl.Boolean, strict=False).fill_null(False)
+        state.tours = state.tours.with_columns(is_external_expr.alias("is_external_tour"))
+
     if (
         state.skim is not None
         and "OTAZ" in state.tours.columns
@@ -345,6 +356,17 @@ def _enrich_tours(
         state.tours = state.tours.with_columns(
             _skim_series("SKIMDIST", dist)
         )
+        if "is_external_tour" in state.tours.columns:
+            # External tours have a destination (or origin) outside the modeled
+            # zone system; any skim distance resolved against their raw TAZ
+            # value is coincidental/bogus, so it should not be treated as a
+            # legitimate internal travel distance.
+            state.tours = state.tours.with_columns(
+                pl.when(pl.col("is_external_tour"))
+                .then(None)
+                .otherwise(pl.col("SKIMDIST"))
+                .alias("SKIMDIST")
+            )
         total = state.tours.filter(
             pl.col("origin").is_not_null() & pl.col("destination").is_not_null()
         ).height

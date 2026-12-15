@@ -383,10 +383,17 @@ def tour_distance(rd: RunData, config: Config) -> pl.DataFrame:
     if distance_col not in rd.tours.columns:
         return tour_distance.empty()
 
+    exclude_external = (
+        pl.col("is_external_tour").fill_null(False)
+        if "is_external_tour" in rd.tours.columns
+        else pl.lit(False)
+    )
+
     base = (
         rd.tours.filter(
             pl.col(purpose_col).is_not_null()
             & pl.col(distance_col).is_not_null()
+            & ~exclude_external
             & pl.col("tour_category")
             .cast(pl.Utf8)
             .str.strip_chars()
