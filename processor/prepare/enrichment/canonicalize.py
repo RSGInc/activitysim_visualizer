@@ -113,6 +113,14 @@ def _toc_model_period_expr(hour_column: str, minute_column: str) -> pl.Expr:
 
 
 def _is_toc_raw_survey(state: _PrepareState) -> bool:
+    # distance_miles/d_purpose_category are present in some TOC raw survey
+    # exports (e.g. the statewide-survey template) but not others (e.g. the
+    # 2025 SEMCOG toc_tour/toc_trip_linked files, which instead carry no
+    # tour-level distance column and store destination purpose under
+    # d_purpose_linked). Neither column is required to derive the
+    # start/end/depart period fields below, so they are intentionally
+    # excluded from this detection gate; distance-related fields are
+    # populated conditionally in _normalize_toc_raw_survey only when present.
     return (
         {"num_people", "num_vehicles"}.issubset(state.hh.columns)
         and {"can_drive", "person_type"}.issubset(state.per.columns)
@@ -124,14 +132,11 @@ def _is_toc_raw_survey(state: _PrepareState) -> bool:
             "tour_mode",
             "tour_purpose",
             "duration_minutes",
-            "distance_miles",
         }.issubset(state.tours.columns)
         and {
             "linked_trip_mode",
-            "d_purpose_category",
             "depart_hour",
             "depart_minute",
-            "distance_miles",
         }.issubset(state.trips.columns)
     )
 
@@ -153,8 +158,11 @@ def _normalize_toc_raw_survey(
         ),
         _toc_model_period_expr("tour_end_hour", "tour_end_minute").alias("end"),
         _toc_model_period_expr("tour_end_hour", "tour_end_minute").alias("end_hour"),
-        pl.col("distance_miles").cast(pl.Float64, strict=False).alias("SKIMDIST"),
     )
+    if "distance_miles" in state.tours.columns:
+        state.tours = state.tours.with_columns(
+            pl.col("distance_miles").cast(pl.Float64, strict=False).alias("SKIMDIST")
+        )
     if "joint_num_participants" in state.tours.columns:
         state.tours = state.tours.with_columns(
             pl.col("joint_num_participants")
@@ -164,11 +172,14 @@ def _normalize_toc_raw_survey(
 
     state.trips = state.trips.with_columns(
         _toc_model_period_expr("depart_hour", "depart_minute").alias("depart"),
-        pl.col("distance_miles").cast(pl.Float64, strict=False).alias("od_dist"),
-        pl.col("distance_miles")
-        .cast(pl.Float64, strict=False)
-        .alias("prepared_non_motorized_distance"),
     )
+    if "distance_miles" in state.trips.columns:
+        state.trips = state.trips.with_columns(
+            pl.col("distance_miles").cast(pl.Float64, strict=False).alias("od_dist"),
+            pl.col("distance_miles")
+            .cast(pl.Float64, strict=False)
+            .alias("prepared_non_motorized_distance"),
+        )
     return state
 
 
