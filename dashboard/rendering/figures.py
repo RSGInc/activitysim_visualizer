@@ -65,8 +65,11 @@ def _y_title(title: str, share: bool) -> str:
 def _hover_value(value: float, y_title: str, share: bool) -> str:
     if share:
         return f"{value:,.2f}%"
-    if str(y_title).strip().lower() in {"trips", "tours", "stops"}:
+    normalized_y_title = str(y_title).strip().lower()
+    if normalized_y_title in {"trips", "tours", "stops"}:
         return f"{value:,.0f}"
+    if normalized_y_title in {"tours per person-day", "trips per person-day"}:
+        return f"{value:,.2f}"
     return f"{value:,.1f}"
 
 
