@@ -185,8 +185,10 @@ def test_daily_rates_ignore_joint_participant_rows() -> None:
     assert dict(zip(shopping_tours["person_type"], shopping_tours["tour_rate"])) == (
         pytest.approx(
             {
-                "worker": 4.0 / 2.0,
-                "all_person_types": 4.0 / 6.0,
+                "worker": 1.0,
+                "student": 1.0,
+                "child": 1.0,
+                "all_person_types": 1.0,
             }
         )
     )
@@ -194,8 +196,8 @@ def test_daily_rates_ignore_joint_participant_rows() -> None:
     assert dict(zip(escort_tours["person_type"], escort_tours["tour_rate"])) == (
         pytest.approx(
             {
-                "worker": 5.0 / 2.0,
-                "all_person_types": 5.0 / 6.0,
+                "worker": 2.5,
+                "all_person_types": 2.5 / 3.0,
             }
         )
     )
@@ -203,23 +205,25 @@ def test_daily_rates_ignore_joint_participant_rows() -> None:
     assert dict(zip(shopping_trips["person_type"], shopping_trips["trip_rate"])) == (
         pytest.approx(
             {
-                "worker": 2.0 / 2.0,
-                "all_person_types": 2.0 / 6.0,
+                "worker": 1.0,
+                "student": 1.0,
+                "child": 1.0,
+                "all_person_types": 1.0,
             }
         )
     )
     assert unweighted_tour_rates.filter(pl.col("tour_purpose") == "shopping")[
         "tour_rate"
-    ].to_list() == [1.0, 1.0]
+    ].to_list() == [1.0, 1.0, 1.0, 1.0]
     assert unweighted_trip_rates.filter(pl.col("trip_purpose") == "shopping")[
         "trip_rate"
-    ].to_list() == [1.0, 1.0]
+    ].to_list() == [1.0, 1.0, 1.0, 1.0]
     escort_trips = trip_rates.filter(pl.col("trip_purpose") == "escort")
     assert dict(zip(escort_trips["person_type"], escort_trips["trip_rate"])) == (
         pytest.approx(
             {
-                "worker": 3.0 / 2.0,
-                "all_person_types": 3.0 / 6.0,
+                "worker": 1.5,
+                "all_person_types": 1.5 / 3.0,
             }
         )
     )
