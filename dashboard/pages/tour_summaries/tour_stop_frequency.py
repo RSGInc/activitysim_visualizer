@@ -86,10 +86,8 @@ def stop_frequency_chart_data(
     title="Tour Stop Frequency",
     group_id="tour_summaries",
     order=45,
-    required_summary_ids=(
-        "tour_stop_frequency_by_tour_purpose",
-        "atwork_subtour_frequency_distribution",
-    ),
+    required_summary_ids=("tour_stop_frequency_by_tour_purpose",),
+    optional_summary_ids=("atwork_subtour_frequency_distribution",),
 )
 class TourStopFrequencyPage(DashboardPage):
     TOTAL_PURPOSE_LABEL = "All Tour Purposes"
@@ -192,11 +190,10 @@ class TourStopFrequencyPage(DashboardPage):
     def render_body(self):
         if not self.state.run_labels:
             return [self.no_runs_message()]
-        summaries = self.data.summaries(*self.required_summary_ids)
-        if not all(summaries.values()):
+        stop_summary = self.data.summary("tour_stop_frequency_by_tour_purpose")
+        if not stop_summary:
             return [self.summary_only_unavailable_card()]
-        stop_list = summaries["tour_stop_frequency_by_tour_purpose"]
-        atwork_list = nonempty(summaries["atwork_subtour_frequency_distribution"])
+        stop_list = stop_summary
         display_purpose, raw_purpose = self._selected_purpose()
         both_chart = self.noted_view(
             "tour_stop_frequency.direction",
@@ -234,13 +231,27 @@ class TourStopFrequencyPage(DashboardPage):
             both_chart,
             directional_row,
         ]
-        return [
+        body = [
             pn.pane.Markdown("### Tour Stop Frequency"),
             selector_row(self.purpose_sel),
             *charts,
-            pn.pane.Markdown("### At-Work Sub-Tour Frequency"),
-            self.noted_view(
-                "tour_stop_frequency.atwork",
-                self.render_atwork_chart(atwork_list),
-            ),
         ]
+
+        atwork_summary = self.data.summary("atwork_subtour_frequency_distribution")
+        atwork_list = nonempty(atwork_summary) if atwork_summary else []
+        body.append(pn.pane.Markdown("### At-Work Sub-Tour Frequency"))
+        if atwork_list:
+            body.append(
+                self.noted_view(
+                    "tour_stop_frequency.atwork",
+                    self.render_atwork_chart(atwork_list),
+                )
+            )
+        else:
+            body.append(
+                self.summary_only_unavailable_card(
+                    summary_ids=("atwork_subtour_frequency_distribution",)
+                )
+            )
+        return body
+

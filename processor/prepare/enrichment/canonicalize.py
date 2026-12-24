@@ -254,6 +254,58 @@ def _propagate_synthetic_day_id_to_tours(
     return state
 
 
+def _derive_cdap_activity_from_tours(
+    state: _PrepareState, config: Config
+) -> _PrepareState:
+    """Override day-table CDAP with a value derived entirely from tours.
+
+    Opt-in via ``prepare.derive_cdap_activity_from_tours`` (a list of run
+    labels), for runs whose native self-reported CDAP source (e.g. a survey
+    "day class" question) is unreliable. Replaces ``cdap_activity`` for every
+    day row: "M" if the day_id has a mandatory tour, "N" if it has any other
+    tour, "H" (home) otherwise.
+    """
+    if not config.prepare_cdap_from_tours.enabled_for_run(state.label):
+        return state
+    if "day_id" not in state.day.columns:
+        return state
+    if not {"day_id", "tour_category"}.issubset(state.tours.columns):
+        return state
+
+    tour_day_activity = (
+        state.tours.filter(pl.col("day_id").is_not_null())
+        .group_by("day_id")
+        .agg(
+            pl.col("tour_category")
+            .cast(pl.Utf8)
+            .str.to_lowercase()
+            .eq("mandatory")
+            .any()
+            .alias("_has_mandatory_tour"),
+            pl.len().alias("_tour_count"),
+        )
+        .with_columns(
+            pl.when(pl.col("_has_mandatory_tour"))
+            .then(pl.lit("M"))
+            .when(pl.col("_tour_count") > 0)
+            .then(pl.lit("N"))
+            .otherwise(pl.lit("H"))
+            .alias("_derived_cdap_activity")
+        )
+        .select("day_id", "_derived_cdap_activity")
+    )
+    state.day = (
+        state.day.join(tour_day_activity, on="day_id", how="left")
+        .with_columns(
+            pl.coalesce(
+                pl.col("_derived_cdap_activity"), pl.lit("H")
+            ).alias("cdap_activity")
+        )
+        .drop("_derived_cdap_activity")
+    )
+    return state
+
+
 def _canonicalize_persons(per: pl.DataFrame, config: Config) -> pl.DataFrame:
     per = _materialize_column(
         per,
@@ -603,6 +655,7 @@ def _canonicalize_identifiers_and_core_columns(
     state.day = _canonicalize_day(state.day, config)
     state.tours = _canonicalize_tours(state.tours, config)
     state = _propagate_synthetic_day_id_to_tours(state, config)
+    state = _derive_cdap_activity_from_tours(state, config)
     state.trips = _canonicalize_trips(state.trips, config)
     state.vehicles = _canonicalize_vehicles(state.vehicles, config)
     state.joint_participants = _canonicalize_joint_participants(

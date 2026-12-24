@@ -90,6 +90,9 @@ def _missing_matrix_frame(
             for row in group.to_dicts()
         ],
         infer_schema_length=None,
+    ).with_columns(
+        pl.col("origin").cast(pl.Int64, strict=False),
+        pl.col("destination").cast(pl.Int64, strict=False),
     )
 
 

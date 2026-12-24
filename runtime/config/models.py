@@ -235,6 +235,23 @@ class PrepareSyntheticDaySettings:
 
 
 @dataclass(frozen=True)
+class PrepareCdapFromToursSettings:
+    """Run-aware opt-in to override day-table CDAP with a tour-derived value.
+
+    Some runs' native self-reported daily-activity-pattern field (e.g. a
+    survey "day class" question) has a high non-response rate and should not
+    be trusted. For those runs only, prepare overrides ``cdap_activity`` on
+    the day table entirely: M if the day has a mandatory tour, N if it has
+    any other tour, H otherwise.
+    """
+
+    run_keys: frozenset[str] = field(default_factory=frozenset)
+
+    def enabled_for_run(self, run_label: str) -> bool:
+        return normalize_run_selector_key(run_label) in self.run_keys
+
+
+@dataclass(frozen=True)
 class PrepareTimePeriodsSettings:
     """Optional prepared trip/tour period-label derivation."""
 
@@ -419,6 +436,7 @@ class Config:
     prepare_category_mappings: PrepareCategoryMappingsSettings
     prepare_auto_sufficiency: PrepareAutoSufficiencySettings
     prepare_synthetic_day: PrepareSyntheticDaySettings
+    prepare_cdap_from_tours: PrepareCdapFromToursSettings
     prepare_time_periods: PrepareTimePeriodsSettings
     prepare_non_motorized_distance_skim: PrepareNonMotorizedDistanceSkimSettings
     prepare_output_file_format: str

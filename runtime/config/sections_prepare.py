@@ -9,6 +9,7 @@ from .models import PrepareAutoSufficiencySettings
 from .normalize_categories import normalize_student_types
 from .normalize_prepare import (
     normalize_prepare_category_mappings,
+    normalize_prepare_cdap_from_tours,
     normalize_prepare_non_motorized_distance_skim,
     normalize_prepare_relationship_checks,
     normalize_prepare_synthetic_day,
@@ -67,6 +68,10 @@ def parse_prepare(raw_value, *, config_dir: Path) -> ParsedPrepareSection:
             "prepare_synthetic_day": normalize_prepare_synthetic_day(
                 prepare.get("synthesize_single_day_per_person"),
                 field_name="prepare.synthesize_single_day_per_person",
+            ),
+            "prepare_cdap_from_tours": normalize_prepare_cdap_from_tours(
+                prepare.get("derive_cdap_activity_from_tours"),
+                field_name="prepare.derive_cdap_activity_from_tours",
             ),
             "prepare_time_periods": normalize_prepare_time_periods(
                 prepare.get("time_periods"),

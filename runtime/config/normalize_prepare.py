@@ -22,6 +22,7 @@ from .models import (
     Config,
     PrepareCategoryColumnMapping,
     PrepareCategoryMappingsSettings,
+    PrepareCdapFromToursSettings,
     PrepareNonMotorizedDistanceSkimSettings,
     PrepareSyntheticDaySettings,
     PrepareTimePeriodsSettings,
@@ -51,6 +52,17 @@ def normalize_prepare_synthetic_day(
     run_labels = normalize_string_list(raw_value, field_name=field_name)
     run_keys = frozenset(normalize_run_selector_key(label) for label in run_labels)
     return PrepareSyntheticDaySettings(run_keys=run_keys)
+
+
+def normalize_prepare_cdap_from_tours(
+    raw_value,
+    *,
+    field_name: str,
+) -> PrepareCdapFromToursSettings:
+    """Normalize the list of run labels whose CDAP is derived from tours."""
+    run_labels = normalize_string_list(raw_value, field_name=field_name)
+    run_keys = frozenset(normalize_run_selector_key(label) for label in run_labels)
+    return PrepareCdapFromToursSettings(run_keys=run_keys)
 
 
 def normalize_prepare_category_mappings(
