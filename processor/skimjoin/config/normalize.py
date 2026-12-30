@@ -395,6 +395,7 @@ def _build_lookup_rule(
         component=component_name,
         output=output,
         matrix=matrix,
+        scale=component_block.get("scale", 1.0),
         lookup=str(component_block.get("lookup", "od")),
         key_column=(
             str(component_block["key_column"])

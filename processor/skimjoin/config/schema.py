@@ -214,6 +214,7 @@ class NormalizedLookupRule(BaseModel):
     missing_matrix_policy: MissingPolicy = "error"
     missing_od_policy: MissingPolicy = "error"
     sentinel_values: list[float] = Field(default_factory=list)
+    scale: float = Field(default=1.0, allow_inf_nan=False)
     combine_method: CombineMethod = "replace"
     lookup_chain_id: str
     lookup_step_index: int = 0

@@ -309,8 +309,22 @@ def normalize_prepare_non_motorized_distance_skim(
         prefix = f"{path.stem}__"
         value_column = matrix[len(prefix) :] if matrix.startswith(prefix) else matrix
 
+    bike = None
+    if raw_value.get("bike") is not None:
+        override = raw_value["bike"]
+        if source_type != "csv" or not isinstance(override, dict) or "bike" in override:
+            raise ValueError(f"{field_name}.bike requires a CSV source and a file mapping.")
+        bike = normalize_prepare_non_motorized_distance_skim(
+            {"matrix": "DISTBIKE", **override},
+            field_name=f"{field_name}.bike",
+            config_dir=config_dir,
+        )
+        if bike.source_type != "csv":
+            raise ValueError(f"{field_name}.bike.file must be a CSV file.")
+
     return PrepareNonMotorizedDistanceSkimSettings(
         enabled=True,
+        bike=bike,
         file=str(path),
         file_digest=hashlib.sha256(path.read_bytes()).hexdigest(),
         matrix=matrix,

@@ -138,6 +138,9 @@ def _apply_rule_sentinel_values(
             valid,
             rule.sentinel_values,
         )
+        # Check sentinels in source units before converting to output units.
+        if rule.scale != 1.0:
+            values = values * rule.scale
         adjusted_frames.append(
             group.with_columns(
                 pl.Series("value", values),

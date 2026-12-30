@@ -98,30 +98,37 @@ def _derive_from_csv(state: _PrepareState, config: Config) -> _PrepareState:
         )
         return state
 
-    lookup = (
-        pl.read_csv(settings.file)
-        .with_row_index("_nm_lookup_row_id")
-        .select(
-            pl.col("_nm_lookup_row_id"),
-            pl.col("OMAZ").cast(pl.Int64).alias("_nm_o_maz"),
-            pl.col("DMAZ").cast(pl.Int64).alias("_nm_d_maz"),
-            pl.col(settings.value_column).cast(pl.Float64).alias(OUTPUT_COLUMN),
+    trips = state.trips.drop(OUTPUT_COLUMN, strict=False)
+    keys = ["o_maz", "d_maz"]
+
+    def lookup(source, pairs: pl.DataFrame) -> pl.DataFrame:
+        return (
+            pl.scan_csv(source.file)
+            .select(
+                pl.col("OMAZ").cast(pl.Int64).alias("o_maz"),
+                pl.col("DMAZ").cast(pl.Int64).alias("d_maz"),
+                pl.col(source.value_column).cast(pl.Float64).alias(OUTPUT_COLUMN),
+            )
+            .join(pairs.lazy(), on=keys, how="semi")
+            .unique(subset=keys, keep="last")
+            .collect(engine="streaming")
         )
-        .group_by(["_nm_o_maz", "_nm_d_maz"], maintain_order=True)
-        .agg(pl.col(OUTPUT_COLUMN).sort_by("_nm_lookup_row_id").last())
-    )
-    trips = state.trips.drop(OUTPUT_COLUMN, strict=False).with_row_index("_nm_row_id")
-    joined = (
-        trips.join(
-            lookup,
-            left_on=["o_maz", "d_maz"],
-            right_on=["_nm_o_maz", "_nm_d_maz"],
-            how="left",
-        )
-        .sort("_nm_row_id")
-        .drop("_nm_row_id")
-    )
-    state.trips = joined
+
+    if settings.bike and "trip_mode" in trips.columns:
+        is_bike = pl.col("trip_mode").cast(pl.String).str.to_uppercase().is_in(["BIKE", "EBIKE"])
+        trips = trips.with_columns(is_bike.fill_null(False).alias("_nm_bike"))
+        pairs = trips.select(*keys, "_nm_bike").unique()
+        distances = pl.concat([
+            lookup(source, pairs.filter(pl.col("_nm_bike") == flag).select(keys))
+            .with_columns(pl.lit(flag).alias("_nm_bike"))
+            for flag, source in [(False, settings), (True, settings.bike)]
+        ])
+        state.trips = trips.join(
+            distances, on=[*keys, "_nm_bike"], how="left", maintain_order="left"
+        ).drop("_nm_bike")
+    else:
+        distances = lookup(settings, trips.select(keys))
+        state.trips = trips.join(distances, on=keys, how="left", maintain_order="left")
     total = state.trips.filter(
         pl.col("o_maz").is_not_null() & pl.col("d_maz").is_not_null()
     ).height

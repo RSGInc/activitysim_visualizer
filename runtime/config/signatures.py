@@ -173,6 +173,10 @@ def prepare_signature_payload(config: Config) -> dict[str, Any]:
             },
             "non_motorized_distance_skim": {
                 "enabled": config.prepare_non_motorized_distance_skim.enabled,
+                "bike": (
+                    vars(config.prepare_non_motorized_distance_skim.bike)
+                    if config.prepare_non_motorized_distance_skim.bike else None
+                ),
                 "file": config.prepare_non_motorized_distance_skim.file,
                 "file_digest": config.prepare_non_motorized_distance_skim.file_digest,
                 "matrix": config.prepare_non_motorized_distance_skim.matrix,

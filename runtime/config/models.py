@@ -273,6 +273,7 @@ class PrepareNonMotorizedDistanceSkimSettings:
     matrix: str | None = None
     source_type: Literal["csv", "omx"] | None = None
     value_column: str = "DISTWALK"
+    bike: PrepareNonMotorizedDistanceSkimSettings | None = None
 
 
 @dataclass(frozen=True)

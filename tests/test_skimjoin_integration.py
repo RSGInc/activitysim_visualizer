@@ -3317,7 +3317,10 @@ def test_run_prepare_workflow_supports_csv_od_skims_in_integrated_runtime(
     assert prepared.tours["skim_walk_maz_distance_inbound"].to_list() == [0.75]
 
 
-def test_annotate_trips_nullifies_configured_omx_sentinel_values(tmp_path: Path) -> None:
+@pytest.mark.parametrize("scale", [None, 0.01])
+def test_annotate_trips_nullifies_configured_omx_sentinel_values(
+    tmp_path: Path, scale: float | None
+) -> None:
     skim_path = tmp_path / "skims.omx"
     _write_omx_with_lookup(
         skim_path,
@@ -3334,6 +3337,7 @@ def test_annotate_trips_nullifies_configured_omx_sentinel_values(tmp_path: Path)
             "  SOV:",
             "    time:",
             "      matrix: SOV_TIME",
+            *([] if scale is None else [f"      scale: {scale}"]),
             "      sentinel_values:",
             "        - 9999",
         ],
@@ -3358,7 +3362,7 @@ def test_annotate_trips_nullifies_configured_omx_sentinel_values(tmp_path: Path)
         skim_store=OmxSkimStore(),
     )
 
-    assert annotated["skim_time"].to_list() == [None, 4.0]
+    assert annotated["skim_time"].to_list() == [None, 4.0 if scale is None else 0.04]
     assert lookup_summary["n_missing"].to_list() == [1]
     assert missing["reason"].to_list() == ["sentinel_value"]
 

@@ -1603,9 +1603,11 @@ def test_processor_prepare_data_uses_zone_id_as_maz_fallback_for_trip_skim_dista
     assert prepared.trips["od_dist"].to_list() == [12.5]
 
 
+@pytest.mark.parametrize("separate_bike", [False, True])
 def test_processor_prepare_data_adds_non_motorized_distance_from_csv(
-    tmp_path: Path,
+    tmp_path: Path, separate_bike: bool,
 ) -> None:
+    (tmp_path / "bike.csv").write_text("OMAZ,DMAZ,DISTBIKE\n100,200,5\n200,100,6\n")
     csv_path = tmp_path / "maz_maz_walk.csv"
     pl.DataFrame(
         {
@@ -1625,6 +1627,7 @@ def test_processor_prepare_data_adds_non_motorized_distance_from_csv(
             "  non_motorized_distance_skim:",
             "    file: maz_maz_walk.csv",
             "    matrix: null",
+            *(["    bike:", "      file: bike.csv"] if separate_bike else []),
         ],
     )
     raw = _raw_run()
@@ -1662,7 +1665,7 @@ def test_processor_prepare_data_adds_non_motorized_distance_from_csv(
 
     assert prepared.trips["prepared_non_motorized_distance"].to_list() == [
         0.5,
-        0.75,
+        6.0 if separate_bike else 0.75,
         None,
     ]
     diagnostics = prepared.prepare_diagnostics["trips.prepared_non_motorized_distance"]
