@@ -27,7 +27,18 @@ SKIM_FAMILY_ORDER = (
 )
 SKIM_FAMILY_MODE_MAP = {
     "Auto Skims": ("SOV", "HOV2", "HOV3"),
-    "Transit Skims": ("WALK_TRANSIT", "BIKE_TRANSIT", "PNR_TRANSIT", "KNR_TRANSIT"),
+    "Transit Skims": (
+        "WALK_TRANSIT",
+        "BIKE_TRANSIT",
+        "PNR_TRANSIT",
+        "KNR_TRANSIT",
+        # SEMCOG distinguishes both access mode and transit service.
+        *(
+            f"{access}_{service}"
+            for access in ("WALK", "BIKE", "PNR", "KNR", "TNC")
+            for service in ("LOCAL", "PREMIUM", "MIXED")
+        ),
+    ),
     "Walk Skims": ("WALK",),
     "Bike Skims": ("BIKE", "EBIKE", "ESCOOTER"),
 }

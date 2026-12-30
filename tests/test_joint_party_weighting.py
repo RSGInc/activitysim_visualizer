@@ -138,6 +138,35 @@ def test_daily_rates_count_joint_tours_and_trips_singularly() -> None:
     )
 
 
+def test_person_specific_joint_records_keep_daily_weights() -> None:
+    run = _run()
+    run.day = pl.DataFrame(
+        {"person_id": [1, 1, 2, 2], "finalweight": [1.0, 1.0, 1.5, 1.5]}
+    )
+    run.joint_participants = pl.DataFrame({"tour_id": [10, 10], "person_id": [1, 1]})
+    run.tours = pl.DataFrame(
+        {
+            "tour_id": [10],
+            "person_id": [1],
+            "tour_category": ["joint"],
+            "tour_purpose": ["social"],
+            "NUMBER_HH": [2],
+            "finalweight": [1.0],
+        }
+    )
+    run.trips = run.tours.rename(
+        {"tour_purpose": "trip_purpose", "NUMBER_HH": "num_participants"}
+    )
+    for summary, column in [
+        (tour_rate_per_person, "tour_rate"),
+        (trip_rate_per_person, "trip_rate"),
+    ]:
+        rates = summary(run, _config())
+        assert rates.filter(pl.col("person_type") == "all_person_types")[
+            column
+        ].item() == pytest.approx(1 / 5)
+
+
 def test_daily_rates_ignore_joint_participant_rows() -> None:
     """A joint tour/trip's own weight is used once, regardless of how many
     rows appear in ``joint_participants`` for that tour."""

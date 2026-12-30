@@ -2634,8 +2634,12 @@ def test_skim_family_tables_only_show_outputs_configured_for_each_mode(
         assert result["skim_name"].to_list() == ["Bike Distance (mi)"]
 
 
+@pytest.mark.parametrize(
+    "transit_mode",
+    ["WALK_TRANSIT", "WALK_LOCAL", "PNR_PREMIUM", "KNR_MIXED", "BIKE_LOCAL", "TNC_MIXED"],
+)
 def test_skim_family_tables_use_all_records_pairs_without_skimjoin_config(
-    tmp_path: Path,
+    tmp_path: Path, transit_mode: str,
 ) -> None:
     config = _write_config(tmp_path)
     series = DashboardSummarySeries(label="Comparison", summaries_by_mode={})
@@ -2661,10 +2665,10 @@ def test_skim_family_tables_use_all_records_pairs_without_skimjoin_config(
                     "SOV",
                     "SOV",
                     "HOV2",
-                    "WALK_TRANSIT",
-                    "WALK_TRANSIT",
+                    transit_mode,
+                    transit_mode,
                     "SOV",
-                    "WALK_TRANSIT",
+                    transit_mode,
                 ],
                 "component": [
                     auto_component,
@@ -2704,7 +2708,7 @@ def test_skim_family_tables_use_all_records_pairs_without_skimjoin_config(
             ("SOV", expected_auto_name)
         ]
         assert transit.select(mode_column, "skim_name").rows() == [
-            ("WALK_TRANSIT", "BRT In-Vehicle Time (min)")
+            (transit_mode, "BRT In-Vehicle Time (min)")
         ]
 
 

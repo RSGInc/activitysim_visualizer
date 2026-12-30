@@ -144,6 +144,8 @@ def _weighted_activity_by_person_type(
                 "tour_id",
                 pl.col("person_id").alias("_rate_person_id"),
             )
+            .unique()
+            .with_columns(pl.len().over("tour_id").alias("_participant_count"))
             .join(
                 rd.per.filter(pl.col("person_id").is_not_null()).select(
                     pl.col("person_id").alias("_rate_person_id"),
@@ -166,10 +168,15 @@ def _weighted_activity_by_person_type(
             .select(
                 "_rate_person_id",
                 pl.col(purpose_col).cast(pl.Utf8).alias("activity_purpose"),
-                pl.coalesce(
-                    pl.col("_participant_weight"),
-                    pl.col("finalweight").cast(pl.Float64),
-                ).alias("activity_weight"),
+                # Participant-specific survey records already carry the daily
+                # activity weight. A full person weight spans all survey days.
+                pl.when(
+                    (pl.col("_participant_count") == 1)
+                    & (pl.col("_rate_person_id") == pl.col("person_id"))
+                )
+                .then(pl.col("finalweight").cast(pl.Float64))
+                .otherwise(pl.coalesce("_participant_weight", "finalweight"))
+                .alias("activity_weight"),
             )
         )
         scalar_rows = pl.concat(
