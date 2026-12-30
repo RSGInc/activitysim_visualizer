@@ -280,6 +280,7 @@ def validate_canonical_config(raw: Mapping[str, object]) -> None:
             "vot_bins",
             "time_periods",
             "non_motorized_distance_skim",
+            "assume_all_workers_internal",
             "auto_sufficiency_basis",
             "synthesize_single_day_per_person",
             "derive_cdap_activity_from_tours",

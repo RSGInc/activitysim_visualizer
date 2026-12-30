@@ -435,6 +435,7 @@ class Config:
     skimjoin: SkimjoinSettings
     prepare_vot_bins: PrepareVotBinsSettings
     prepare_category_mappings: PrepareCategoryMappingsSettings
+    prepare_assume_all_workers_internal: bool
     prepare_auto_sufficiency: PrepareAutoSufficiencySettings
     prepare_synthetic_day: PrepareSyntheticDaySettings
     prepare_cdap_from_tours: PrepareCdapFromToursSettings

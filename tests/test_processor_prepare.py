@@ -1291,6 +1291,28 @@ def test_processor_prepare_data_derives_num_joint_tours_from_joint_participants(
     assert prepared["num_joint_tours"].to_list() == [2, 1]
 
 
+def test_internal_only_workers_without_external_model(tmp_path: Path) -> None:
+    from processor.summarize.summaries.long_term_shared import _internal_non_wfh_workers
+
+    config = _write_config(
+        tmp_path, extra_lines=["prepare:", "  assume_all_workers_internal: true"]
+    )
+    raw = _raw_run()
+    raw.per = pl.DataFrame({
+        "person_id": [101, 102, 103],
+        "household_id": [1, 1, 1],
+        "ptype": [1, 1, 4],
+        "home_zone_id": [10, 10, 10],
+        "is_worker": [True, True, False],
+        "work_from_home": [False, True, False],
+        "workplace_zone_id": [20, 10, 20],
+    })
+    persons = processor_prepare_data(raw, config).per
+    assert persons["is_external_worker"].to_list() == [False, False, False]
+    assert persons["external_workplace_zone_id"].null_count() == 3
+    assert _internal_non_wfh_workers(persons)["person_id"].to_list() == [101]
+
+
 def test_processor_prepare_data_derives_external_worker_flag(tmp_path: Path) -> None:
     config = _write_config(tmp_path)
     raw = _raw_run()

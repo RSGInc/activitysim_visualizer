@@ -153,6 +153,7 @@ def prepare_signature_payload(config: Config) -> dict[str, Any]:
                     config.prepare_category_mappings.mappings.items()
                 )
             },
+            "assume_all_workers_internal": config.prepare_assume_all_workers_internal,
             "auto_sufficiency": {
                 "basis": config.prepare_auto_sufficiency.basis,
             },

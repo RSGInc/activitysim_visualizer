@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from .common import normalize_optional_bool
 from .models import PrepareAutoSufficiencySettings
 from .normalize_categories import normalize_student_types
 from .normalize_prepare import (
@@ -64,6 +65,10 @@ def parse_prepare(raw_value, *, config_dir: Path) -> ParsedPrepareSection:
             "prepare_vot_bins": normalize_prepare_vot_bins(
                 prepare.get("vot_bins"), field_name="prepare.vot_bins"
             ),
+            "prepare_assume_all_workers_internal": normalize_optional_bool(
+                prepare.get("assume_all_workers_internal"),
+                field_name="prepare.assume_all_workers_internal",
+            ) or False,
             "prepare_auto_sufficiency": auto_sufficiency,
             "prepare_synthetic_day": normalize_prepare_synthetic_day(
                 prepare.get("synthesize_single_day_per_person"),

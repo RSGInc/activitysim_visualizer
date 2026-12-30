@@ -26,8 +26,15 @@ LOGGER = get_logger("processor.prepare")
 NATIVE_HOME_GEOGRAPHY_COLUMNS = ("home_county", "home_mpo")
 
 
-def _derive_external_worker_flag(state: _PrepareState) -> None:
+def _derive_external_worker_flag(state: _PrepareState, config: Config) -> None:
     """Derive the canonical external-worker flag from existing worker fields."""
+    if config.prepare_assume_all_workers_internal and "is_worker" in state.per.columns:
+        # Distance summaries check both the flag and the external workplace ID.
+        state.per = state.per.with_columns(
+            pl.lit(False).alias("is_external_worker"),
+            pl.lit(None, dtype=pl.Int64).alias("external_workplace_zone_id"),
+        )
+        return
     required = {"is_worker", "work_from_home", "external_worker_identification"}
     if "is_external_worker" in state.per.columns or not required.issubset(
         state.per.columns
@@ -184,7 +191,7 @@ def _enrich_persons(
     state: _PrepareState, config: Config, zone_context: _ZoneContext
 ) -> None:
     _derive_num_joint_tours(state)
-    _derive_external_worker_flag(state)
+    _derive_external_worker_flag(state, config)
 
     if (
         "home_zone_id" not in state.per.columns
