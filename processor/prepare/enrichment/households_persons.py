@@ -8,6 +8,7 @@ import polars as pl
 from processor.prepare.enrichment.autosuff import (
     _truthy_expr,
     derive_household_autosuff_counts,
+    household_autosufficiency,
 )
 from processor.prepare.enrichment.columns import _has_columns, _resolve_source_column
 from processor.prepare.enrichment.types import _PrepareState, _ZoneContext
@@ -139,6 +140,8 @@ def _enrich_households(
         fallbacks=("auto_ownership", "HHVEH", "HH_VEH", "cars", "num_vehicles"),
     )
     if ao_col is not None:
+        if reference := config.prepare_auto_sufficiency.household_column:
+            state.hh = household_autosufficiency(state.hh, ao_col, reference)
         state.hh = state.hh.with_columns(pl.col(ao_col).clip(0, 4).alias("HHVEH"))
 
     sz_col = _resolve_source_column(

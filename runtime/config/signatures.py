@@ -156,6 +156,7 @@ def prepare_signature_payload(config: Config) -> dict[str, Any]:
             "assume_all_workers_internal": config.prepare_assume_all_workers_internal,
             "auto_sufficiency": {
                 "basis": config.prepare_auto_sufficiency.basis,
+                "household_column": config.prepare_auto_sufficiency.household_column,
             },
             "output": {"file_format": config.prepare_output_file_format},
             "time_periods": {

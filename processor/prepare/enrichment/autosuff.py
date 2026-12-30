@@ -9,6 +9,7 @@ from processor.prepare.enrichment.zones import _record_prepare_metric
 from runtime.config import Config
 
 _AUTO_SUFFICIENCY_REF_COLUMNS = {
+    "household": "AUTOSUFF",  # Already calculated on households before HHVEH is capped.
     "licensed_drivers": "LICENSEDDRIVERS",
     "workers": "_autosuff_workers",
     "adults": "_autosuff_adults",
@@ -33,6 +34,8 @@ def autosuff_reference_column(config: Config) -> str:
 
 
 def autosuff_basis_noun(config: Config) -> str:
+    if column := config.prepare_auto_sufficiency.household_column:
+        return column.removeprefix("num_").replace("_", " ")
     return {
         "licensed_drivers": "licensed drivers",
         "workers": "workers",
@@ -83,6 +86,28 @@ def derive_household_autosuff_counts(state: _PrepareState) -> None:
             )
 
 
+def household_autosufficiency(hh: pl.DataFrame, vehicles: str, reference: str) -> pl.DataFrame:
+    """Compare raw household counts before grouping vehicle ownership for display."""
+    if "AUTOSUFF" in hh.columns:
+        return hh
+    if reference not in hh.columns:
+        raise ValueError(f"Configured auto sufficiency household column {reference!r} is missing.")
+    return hh.with_columns(_autosuff_expr(vehicles, reference))
+
+
+def _autosuff_expr(vehicles: str, reference: str, *, default: int | None = None) -> pl.Expr:
+    autos = pl.col(vehicles).cast(pl.Float64)
+    count = pl.col(reference).cast(pl.Float64)
+    return (
+        pl.when(autos == 0).then(0)
+        .when((autos > 0) & (autos < count)).then(1)
+        .when((autos > 0) & (autos >= count)).then(2)
+        .otherwise(default)
+        .cast(pl.Int32)
+        .alias("AUTOSUFF")
+    )
+
+
 def apply_autosufficiency(
     df: pl.DataFrame,
     *,
@@ -110,15 +135,4 @@ def apply_autosufficiency(
         )
         return df
 
-    return df.with_columns(
-        pl.when(pl.col("HHVEH") == 0)
-        .then(0)
-        .when((pl.col("HHVEH") > 0) & (pl.col("HHVEH") < pl.col(ref_col)))
-        .then(1)
-        .when((pl.col("HHVEH") > 0) & (pl.col("HHVEH") >= pl.col(ref_col)))
-        .then(2)
-        .otherwise(0)
-        .cast(pl.Int32)
-        .alias("AUTOSUFF")
-    )
-
+    return df.with_columns(_autosuff_expr("HHVEH", ref_col, default=0))

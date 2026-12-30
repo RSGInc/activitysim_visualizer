@@ -12,6 +12,10 @@ from .contracts import *
 
 def _auto_sufficiency_basis_terms(config) -> tuple[str, str]:
     """Return explanatory and short display nouns for the configured basis."""
+    if config.prepare_auto_sufficiency.basis == "household":
+        column = config.prepare_auto_sufficiency.household_column
+        noun = column.removeprefix("num_").replace("_", " ")
+        return noun, noun.title()
     return {
         "licensed_drivers": ("licensed drivers", "Drivers"),
         "workers": ("workers", "Workers"),

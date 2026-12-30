@@ -1047,6 +1047,40 @@ def test_processor_prepare_data_carries_and_maps_pnr_zone_to_tours_and_trips(
     assert prepared.prepare_diagnostics["trips.pnr_taz"]["unresolved"] == 0
 
 
+@pytest.mark.parametrize(
+    "autos,drivers,expected",
+    [(0, 0, 0), (1, 2, 1), (2, 2, 2), (5, 5, 2), (2, 0, 2)],
+)
+def test_household_auto_sufficiency_basis(tmp_path: Path, autos, drivers, expected) -> None:
+    config = _write_config(tmp_path, extra_lines=[
+        "prepare:",
+        "  auto_sufficiency_basis:",
+        "    household_column: num_drivers",
+    ])
+    raw = _raw_run()
+    raw.hh = raw.hh.with_columns(
+        pl.lit(autos).alias("auto_ownership"), pl.lit(drivers).alias("num_drivers")
+    )
+    prepared = processor_prepare_data(raw, config)
+    for table in (prepared.hh, prepared.tours, prepared.trips):
+        assert table["AUTOSUFF"].unique().to_list() == [expected]
+
+
+def test_household_auto_sufficiency_preserves_explicit_values(tmp_path: Path) -> None:
+    config = _write_config(tmp_path, extra_lines=[
+        "prepare:",
+        "  auto_sufficiency_basis:",
+        "    household_column: num_drivers",
+    ])
+    raw = _raw_run()
+    raw.hh = raw.hh.with_columns(pl.lit(2).alias("AUTOSUFF"))
+    raw.tours = raw.tours.with_columns(pl.lit(1).alias("AUTOSUFF"))
+    prepared = processor_prepare_data(raw, config)
+    assert prepared.hh["AUTOSUFF"].to_list() == [2]
+    assert prepared.tours["AUTOSUFF"].to_list() == [1]
+    assert prepared.trips["AUTOSUFF"].unique().to_list() == [1]
+
+
 def test_processor_prepare_data_uses_person_worker_flags_for_autosuff_when_configured(
     tmp_path: Path,
 ) -> None:

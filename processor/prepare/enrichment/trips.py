@@ -565,10 +565,12 @@ def _enrich_trips(
                     "WORKERS",
                     "LICENSEDDRIVERS",
                     "ADULTS",
+                    "AUTOSUFF",
                     autosuff_ref_col,
                 ]
             )
             if column in state.hh.columns
+            and not (column == "AUTOSUFF" and "AUTOSUFF" in state.trips.columns)
         ]
         if (
             "household_id" in state.trips.columns
@@ -590,10 +592,12 @@ def _enrich_trips(
                         "WORKERS",
                         "LICENSEDDRIVERS",
                         "ADULTS",
+                        "AUTOSUFF",
                         autosuff_ref_col,
                     ]
                 )
                 if column in state.hh.columns
+                and not (column == "AUTOSUFF" and "AUTOSUFF" in state.trips.columns)
             ]
             if (
                 "household_id" in state.trips.columns

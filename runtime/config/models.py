@@ -212,7 +212,8 @@ class PrepareCategoryMappingsSettings:
 class PrepareAutoSufficiencySettings:
     """Configurable household comparison basis for AUTOSUFF derivation."""
 
-    basis: Literal["licensed_drivers", "workers", "adults"] = "licensed_drivers"
+    basis: Literal["licensed_drivers", "workers", "adults", "household"] = "licensed_drivers"
+    household_column: str | None = None
 
 
 @dataclass(frozen=True)

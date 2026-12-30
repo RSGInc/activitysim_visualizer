@@ -42,6 +42,13 @@ def parse_prepare(raw_value, *, config_dir: Path) -> ParsedPrepareSection:
     basis_raw = prepare.get("auto_sufficiency_basis")
     if basis_raw is None:
         auto_sufficiency = PrepareAutoSufficiencySettings()
+    elif isinstance(basis_raw, dict):
+        column = basis_raw.get("household_column")
+        if set(basis_raw) != {"household_column"} or not isinstance(column, str) or not column.strip():
+            raise ValueError("prepare.auto_sufficiency_basis requires a non-empty household_column.")
+        auto_sufficiency = PrepareAutoSufficiencySettings(
+            basis="household", household_column=column.strip()
+        )
     elif not isinstance(basis_raw, str) or basis_raw.strip().lower() not in {
         "licensed_drivers",
         "workers",

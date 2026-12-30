@@ -223,10 +223,12 @@ def _enrich_tours(
                 "WORKERS",
                 "LICENSEDDRIVERS",
                 "ADULTS",
+                "AUTOSUFF",
                 autosuff_ref_col,
             ]
         )
         if column in state.hh.columns
+        and not (column == "AUTOSUFF" and "AUTOSUFF" in state.tours.columns)
     ]
     if "household_id" in state.tours.columns and "household_id" in hh_for_tours:
         state.tours = state.tours.join(
