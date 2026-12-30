@@ -131,6 +131,7 @@ def validate_canonical_config(raw: Mapping[str, object]) -> None:
             "host",
             "include_notes",
             "enable_maz_geographies",
+            "skim_families",
             "pages",
         },
     )

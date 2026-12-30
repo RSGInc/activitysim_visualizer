@@ -29,7 +29,11 @@ from dashboard.pages.daily_travel.daily_activity_pattern import (
 from dashboard.pages.daily_travel.escorted_tours import EscortedToursPage
 from dashboard.pages.joint_travel import JointTravelPage
 from dashboard.pages.overview import OverviewPage
-from dashboard.pages.skim_summaries._shared import family_stats_table, skim_family_for_mode
+from dashboard.pages.skim_summaries._shared import (
+    family_stats_table,
+    skim_family_for_mode,
+    skim_family_options,
+)
 from dashboard.pages.skim_summaries.tour_skims import TourSkimsPage
 from dashboard.pages.skim_summaries.trip_skims import TripSkimsPage
 from dashboard.pages.tour_summaries.tour_mode import (
@@ -2590,6 +2594,34 @@ def test_skim_summaries_group_lists_tour_skims_before_trip_skims() -> None:
 def test_bike_transit_uses_transit_skim_family() -> None:
     assert skim_family_for_mode("BIKE_TRANSIT") == "Transit Skims"
     assert skim_family_for_mode("EBIKE") == "Bike Skims"
+
+
+@pytest.mark.parametrize("target", ["trip", "tour"])
+def test_custom_skim_families_follow_dashboard_order(tmp_path: Path, target: str) -> None:
+    config = _write_config(tmp_path, dashboard_lines=[
+        "skim_families:",
+        "  Regional Transit: [PNR_PRMD]",
+        "  Cars: [DRIVEALONEFREE]",
+        "  Cycling: [BIKE]",
+    ])
+    column = f"{target}_mode"
+    series = DashboardSummarySeries(label="Base", summaries_by_mode={})
+    stats = pl.DataFrame({
+        column: ["DRIVEALONEFREE", "PNR_PRMD", "WALK"],
+        "component": ["skim_auto_cost", "skim_transit_fare", "skim_walk_distance"],
+        "skim_scenario": ["all_records"] * 3,
+    })
+    assert skim_family_for_mode("PNR_PRMD", config) == "Regional Transit"
+    assert skim_family_for_mode("WALK", config) is None
+    assert skim_family_options(
+        config, [("Base", series, stats)], mode_column=column, target_table=f"{target}s"
+    ) == ["Regional Transit", "Cars"]
+
+
+@pytest.mark.parametrize("mapping", ["{}", "{Cars: SOV}", "{Cars: []}", "{A: [SOV], B: [SOV]}"])
+def test_reject_invalid_skim_families(tmp_path: Path, mapping: str) -> None:
+    with pytest.raises(ValueError, match="dashboard.skim_families"):
+        _write_config(tmp_path, dashboard_lines=[f"skim_families: {mapping}"])
 
 
 def test_skim_family_tables_only_show_outputs_configured_for_each_mode(

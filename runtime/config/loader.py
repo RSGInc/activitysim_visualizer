@@ -50,6 +50,30 @@ from runtime.weighting import (
 ConfigT = TypeVar("ConfigT", bound=Config)
 
 
+def _normalize_skim_families(raw_value) -> dict[str, tuple[str, ...]] | None:
+    """Keep dashboard family and mode order, using built-in groups when omitted."""
+    if raw_value is None:
+        return None
+    if not isinstance(raw_value, dict) or not raw_value:
+        raise ValueError("dashboard.skim_families must be a non-empty mapping.")
+    families = {}
+    assigned = set()
+    for name, values in raw_value.items():
+        if not isinstance(name, str) or not name.strip() or name.strip() in families:
+            raise ValueError("dashboard.skim_families requires unique, non-empty names.")
+        name = name.strip()
+        field = f"dashboard.skim_families.{name}"
+        modes = normalize_string_list(values, field_name=field)
+        if not modes:
+            raise ValueError(f"{field} must contain at least one mode.")
+        overlap = assigned.intersection(modes)
+        if overlap:
+            raise ValueError(f"{field} contains modes already assigned to a family: {sorted(overlap)}")
+        families[name] = tuple(modes)
+        assigned.update(modes)
+    return families
+
+
 def _normalize_dashboard_logo(raw_value, *, config_dir: Path) -> str | None:
     if raw_value is None:
         return None
@@ -298,6 +322,7 @@ def load_config_from_yaml(path: str | Path, *, cls: type[ConfigT] = Config) -> C
         presentation_config_digest="",
         name=raw.get("name", ""),
         dashboard_title=str(dashboard_title),
+        skim_families=_normalize_skim_families(dashboard_cfg.get("skim_families")),
         dashboard_logo=dashboard_logo,
         log_level=log_level,
         pipeline=pipeline,

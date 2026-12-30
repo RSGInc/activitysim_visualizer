@@ -18,13 +18,6 @@ DIRECTION_SUFFIXES = ("_outbound", "_inbound")
 ALL_MODES = "All Modes"
 CHOSEN_MODE_SCENARIO = "chosen_mode"
 ALL_RECORDS_SCENARIO = "all_records"
-SKIM_FAMILY_ORDER = (
-    "Auto Skims",
-    "Transit Skims",
-    "Walk Skims",
-    "Bike Skims",
-    "Other Skims",
-)
 SKIM_FAMILY_MODE_MAP = {
     "Auto Skims": ("SOV", "HOV2", "HOV3"),
     "Transit Skims": (
@@ -227,9 +220,13 @@ def skim_scenario_available(
     return False
 
 
-def skim_family_for_mode(mode: str) -> str | None:
+def _skim_families(config: Config | None) -> dict[str, tuple[str, ...]]:
+    return config.skim_families if config and config.skim_families else SKIM_FAMILY_MODE_MAP
+
+
+def skim_family_for_mode(mode: str, config: Config | None = None) -> str | None:
     mode_str = str(mode)
-    for family, modes in SKIM_FAMILY_MODE_MAP.items():
+    for family, modes in _skim_families(config).items():
         if mode_str in modes:
             return family
     return None
@@ -385,18 +382,10 @@ def _skim_family_definitions(
         else:
             all_modes = list(available_modes)
 
-        assigned_modes: set[str] = set()
-        for family in SKIM_FAMILY_ORDER:
-            if family == "Other Skims":
-                continue
-            family_modes = tuple(
-                mode
-                for mode in SKIM_FAMILY_MODE_MAP.get(family, ())
-                if mode in all_modes
-            )
+        for family, modes in _skim_families(config).items():
+            family_modes = tuple(mode for mode in modes if mode in all_modes)
             if not family_modes:
                 continue
-            assigned_modes.update(family_modes)
             outputs = tuple(
                 sorted(
                     {
@@ -408,18 +397,6 @@ def _skim_family_definitions(
             )
             family_definitions[family] = {"modes": family_modes, "outputs": outputs}
 
-        # other_modes = tuple(sorted(mode for mode in all_modes if mode not in assigned_modes))
-        # if other_modes:
-        #     outputs = tuple(
-        #         sorted(
-        #             {
-        #                 output
-        #                 for mode in other_modes
-        #                 for output in configured_outputs.get(mode, set())
-        #             }
-        #         )
-        #     )
-        #     family_definitions["Other Skims"] = {"modes": other_modes, "outputs": outputs}
         definitions[label] = family_definitions
     return definitions
 
@@ -442,7 +419,7 @@ def skim_family_options(
         for family in family_definitions:
             if family not in available:
                 available.append(family)
-    ordered = [family for family in SKIM_FAMILY_ORDER if family in available]
+    ordered = [family for family in _skim_families(config) if family in available]
     return ordered or ["No skim families available"]
 
 

@@ -523,6 +523,7 @@ class Config:
     mode_groups: Optional[dict[str, list[str]]]
     pnr_tour_modes: list[str]
     runs: list[dict]
+    skim_families: dict[str, tuple[str, ...]] | None = None
     summary_failure_policy: Literal["record", "error"] = "record"
 
     @classmethod
