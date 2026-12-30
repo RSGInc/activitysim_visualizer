@@ -117,9 +117,9 @@ def normalize_segmentation_source(
     if not resolved_path.exists():
         raise ValueError(f"{field_name}.file does not exist: {resolved_path}")
 
-    lookup = pl.read_csv(resolved_path)
+    lookup = pl.scan_csv(resolved_path, infer_schema_length=None)
     required_columns = {csv_key_column, segment_value_column}
-    missing_columns = sorted(required_columns - set(lookup.columns))
+    missing_columns = sorted(required_columns - set(lookup.collect_schema().names()))
     if missing_columns:
         raise ValueError(
             f"{field_name}.file is missing required columns: {', '.join(missing_columns)}"
@@ -128,7 +128,7 @@ def normalize_segmentation_source(
     seen_key_to_value: dict[str, str] = {}
     normalized_rows: list[tuple[str, str]] = []
     for idx, row in enumerate(
-        lookup.select([csv_key_column, segment_value_column]).iter_rows(named=True)
+        lookup.select([csv_key_column, segment_value_column]).collect().iter_rows(named=True)
     ):
         key = "" if row[csv_key_column] is None else str(row[csv_key_column]).strip()
         if not key:

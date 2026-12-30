@@ -10,7 +10,6 @@ import polars as pl
 
 class SkimStore:
     def __init__(self) -> None:
-        self._cache: dict[tuple[str, str], np.ndarray] = {}
         self._keyed_cache: dict[tuple[str, str, str], dict[int, float]] = {}
         self._keyed_table_cache: dict[tuple[str, str, str], pl.DataFrame] = {}
         self._keyed_csv_cache: dict[tuple[str, str], pl.DataFrame] = {}
@@ -73,11 +72,10 @@ class SkimStore:
         return self._od_csv_demand_planned
 
     def get_matrix(self, file_path: str, matrix_path: str) -> np.ndarray:
-        key = (file_path, matrix_path)
-        if key not in self._cache:
-            with h5py.File(Path(file_path), "r") as handle:
-                self._cache[key] = handle[matrix_path][:]
-        return self._cache[key]
+        # Lookups are batched by matrix. Let the batch own the array so it
+        # can be released before the next matrix is read.
+        with h5py.File(Path(file_path), "r") as handle:
+            return handle[matrix_path][:]
 
     def get_zone_map(
         self,

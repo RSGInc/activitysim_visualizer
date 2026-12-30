@@ -577,6 +577,25 @@ def test_geography_aggregations_support_inline_and_file_mappings(
     assert district.lookup_rows == ((10, "North"), (20, "South"))
 
 
+def test_geography_lookup_handles_late_decimal_values(tmp_path: Path) -> None:
+    from runtime.config.normalize_geography import normalize_file_geography_mapping
+
+    lookup = tmp_path / "land_use.csv"
+    lookup.write_text(
+        "MAZ,district,mparkcost\n"
+        + "".join(f"{i},1,0\n" for i in range(1, 151))
+        + "151,2,4.4\n",
+        encoding="utf-8",
+    )
+    *_, rows = normalize_file_geography_mapping(
+        {"file": lookup.name, "zone_id_col": "MAZ", "geography_col": "district"},
+        field_name="district",
+        config_dir=tmp_path,
+    )
+    assert len(rows) == 151
+    assert rows[-1] == (151, "2")
+
+
 def test_geography_aggregation_digest_changes_when_lookup_changes(
     tmp_path: Path,
 ) -> None:

@@ -4,6 +4,7 @@ import math
 import json
 from pathlib import Path
 import sys
+import weakref
 
 import numpy as np
 import openmatrix as omx
@@ -222,6 +223,28 @@ def _write_omx(path: Path, *, matrix_name: str = "SOV_TIME") -> None:
     handle[matrix_name] = np.array([[1.0, 2.0], [3.0, 4.0]])
     handle.create_mapping("taz", np.array([101, 102], dtype=np.uint32))
     handle.close()
+
+
+def test_omx_matrix_is_released_between_lookup_batches(tmp_path: Path) -> None:
+    path = tmp_path / "skims.omx"
+    _write_omx_with_lookup(path, matrix_name="TIME", lookup_name="taz")
+    refs = []
+
+    class TrackingStore(OmxSkimStore):
+        def get_matrix(self, file_path: str, matrix_path: str) -> np.ndarray:
+            matrix = super().get_matrix(file_path, matrix_path)
+            refs.append(weakref.ref(matrix))
+            return matrix
+
+    store = TrackingStore()
+    for origin, destination, expected in [(101, 102, 2.0), (102, 101, 3.0)]:
+        values, valid = store.lookup_values(
+            str(path), "/data/TIME", np.array([origin]), np.array([destination]),
+            lookup_name="taz",
+        )
+        assert refs[-1]() is None
+        assert valid.tolist() == [True]
+        assert values.tolist() == [expected]
 
 
 def _write_omx_with_lookup(

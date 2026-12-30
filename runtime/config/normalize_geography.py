@@ -106,9 +106,9 @@ def normalize_file_geography_mapping(
     if not resolved_path.exists():
         raise ValueError(f"{field_name}.file does not exist: {resolved_path}")
 
-    lookup = pl.read_csv(resolved_path)
+    lookup = pl.scan_csv(resolved_path, infer_schema_length=None)
     required_columns = {zone_id_col, geography_col}
-    missing_columns = sorted(required_columns - set(lookup.columns))
+    missing_columns = sorted(required_columns - set(lookup.collect_schema().names()))
     if missing_columns:
         raise ValueError(
             f"{field_name}.file is missing required columns: {', '.join(missing_columns)}"
@@ -116,7 +116,7 @@ def normalize_file_geography_mapping(
 
     rows: list[tuple[int, str]] = []
     for idx, row in enumerate(
-        lookup.select([zone_id_col, geography_col]).iter_rows(named=True)
+        lookup.select([zone_id_col, geography_col]).collect().iter_rows(named=True)
     ):
         geography_label = (
             str(row[geography_col]).strip() if row[geography_col] is not None else ""
